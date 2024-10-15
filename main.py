@@ -7,7 +7,7 @@ root.title("Guilty Bytes")
 root.geometry("500x600") 
 
 # Load the background image
-ipath = PhotoImage(file=r"C:\Users\Parul Ketki\Pictures\Screenshots\Screenshot 2024-10-02 004926.png")
+ipath = PhotoImage(file="E:\OneDrive\Documents\GitHub\Python-Mini-Project\Screenshot 2024-10-12 182534.png")
 bg_im = tkinter.Label(root, image=ipath)
 bg_im.place(relheight=1, relwidth=1)  
 
