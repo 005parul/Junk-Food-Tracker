@@ -1,13 +1,17 @@
 import tkinter
 from PIL import Image, ImageTk
-from tkinter import Label, PhotoImage
+from tkinter import Label, PhotoImage,messagebox
+import sqlite3
+from datetime import datetime, timedelta 
+import matplotlib.pyplot as plt
+import pandas as pd
 
 root = tkinter.Tk()
 root.title("Guilty Bytes")
 root.geometry("500x600") 
 
 # Load the background image
-ipath = PhotoImage(file="E:\OneDrive\Documents\GitHub\Python-Mini-Project\Screenshot 2024-10-12 182534.png")
+ipath = PhotoImage(file="E:/OneDrive/Documents/GitHub/Python-Mini-Project/Screenshot 2024-10-12 182534.png")
 bg_im = tkinter.Label(root, image=ipath)
 bg_im.place(relheight=1, relwidth=1)  
 
@@ -107,7 +111,67 @@ def dashboard():
     b5 = tkinter.Button(l3, text="Add a note", font=("Arial", 12), bg="#9B4444", fg="#EEEEEE")
     b5.place(relx=0.6, rely=0.5, anchor='center') 
 
-    b6 = tkinter.Button(l3, text="Show weekly stats", font=("Arial", 12), bg="#9B4444", fg="#EEEEEE")
+
+    # Function to fetch data from SQLite database
+    def fetch_weekly_data():
+        conn = sqlite3.connect('C:/Users/USER/‪junk_food.db')
+        cursor = conn.cursor()
+
+        # Get the current date and calculate the date a week ago
+        today = datetime.now()
+        week_ago = today - timedelta(days=7)
+
+        # Query to select all food items within the past week
+        cursor.execute('''
+            SELECT date, food_item, category 
+            FROM user_food_intake 
+            WHERE date >= ? 
+            ORDER BY date
+        ''', (week_ago.strftime('%Y-%m-%d'),))
+
+        data = cursor.fetchall()
+        conn.close()
+
+        return data
+    
+    # Function to plot the weekly intake chart
+    def plot_weekly_chart():
+
+        #new frame 
+        fk = tkinter.Frame(root)
+        fk.place(relwidth=1, relheight=1)
+        # Fetch data from the database
+        data = fetch_weekly_data()
+
+        if not data:
+            print("No data available for the past week.")
+            messagebox.showinfo("OOPS!","No Guilty bites found for the past week.")
+            return
+
+        # Convert data into a pandas DataFrame for easy plotting
+        df = pd.DataFrame(data, columns=['Date', 'Food Item', 'Category'])
+
+        # Count the frequency of each food item per day
+        df['Count'] = 1
+        df['Date'] = pd.to_datetime(df['Date'])
+        daily_intake = df.groupby(['Date', 'Category']).size().unstack(fill_value=0)
+
+        # Plotting the bar chart
+        daily_intake.plot(kind='bar', stacked=True, figsize=(10, 6))
+        plt.title('Weekly Junk Food Intake')
+        plt.xlabel('Date')
+        plt.ylabel('Number of Items')
+        plt.xticks(rotation=45)
+        plt.tight_layout()
+        plt.show()
+        back_button=tkinter.Button(fk,text="BACK",font=("Poppins",14,"bold"),bg="#BEDC74",fg="#000000",command=lambda:back_op2(fk))
+        back_button.place(relx=0.1, rely=0.1, anchor="nw")
+        fk.pack(fill='both',expand=True)
+    def back_op2(cf10):
+        cf10.pack_forget()
+        f.pack(fill='both',expand=True)
+
+    b6 = tkinter.Button(l3, text="Show weekly stats", font=("Arial", 12), bg="#9B4444", fg="#EEEEEE",command=plot_weekly_chart)
     b6.place(relx=0.7, rely=0.5, anchor='center')
 
     # Heading "WHAT ARE YOU GUILTY FOR?"
@@ -134,17 +198,72 @@ def dashboard():
         snacks_q.place(relx=0.5, rely=0.2, anchor='center')
 
     # Snacks options
-        samosa = tkinter.Checkbutton(fb, text="Samosa", font=("Poppins", 14, "bold"),fg="#FFF0D1", bg="#3B3030", selectcolor="#3B3030", width=10, height=3)
+        samosa_var=tkinter.IntVar()
+        vadapao_var=tkinter.IntVar()
+        chips_var=tkinter.IntVar()
+        maida_var=tkinter.IntVar()
+
+        samosa = tkinter.Checkbutton(fb, text="Samosa", font=("Poppins", 14, "bold"),fg="#FFF0D1", bg="#3B3030", selectcolor="#3B3030", width=10, height=3, variable= samosa_var)
         samosa.place(relx=0.5, rely=0.4, anchor='center')
-        vadapao = tkinter.Checkbutton(fb, text="Vada Pao", font=("Poppins", 14, "bold"),fg="#FFF0D1", bg="#3B3030", selectcolor="#3B3030", width=10, height=3)
+        vadapao = tkinter.Checkbutton(fb, text="Vada Pao", font=("Poppins", 14, "bold"),fg="#FFF0D1", bg="#3B3030", selectcolor="#3B3030", width=10, height=3, variable= vadapao_var)
         vadapao.place(relx=0.5, rely=0.5, anchor='center')
-        chips = tkinter.Checkbutton(fb, text="Chips", font=("Poppins", 14, "bold"),fg="#FFF0D1", bg="#3B3030", selectcolor="#3B3030", width=10, height=3)
+        chips = tkinter.Checkbutton(fb, text="Chips", font=("Poppins", 14, "bold"),fg="#FFF0D1", bg="#3B3030", selectcolor="#3B3030", width=10, height=3, variable= chips_var)
         chips.place(relx=0.5, rely=0.6, anchor='center')
-        maida_items = tkinter.Checkbutton(fb, text="Maida Items", font=("Poppins", 14, "bold"),fg="#FFF0D1", bg="#3B3030", selectcolor="#3B3030", width=10, height=3)
+        maida_items = tkinter.Checkbutton(fb, text="Maida Items", font=("Poppins", 14, "bold"),fg="#FFF0D1", bg="#3B3030", selectcolor="#3B3030", width=10, height=3, variable= maida_var)
         maida_items.place(relx=0.5, rely=0.7, anchor='center')
 
+        def insert_snack_food():
+            selected_items = []
+            if samosa_var.get() == 1:
+                selected_items.append("Samosa")
+            if vadapao_var.get() == 1:
+                selected_items.append("Vadapao")
+            if chips_var.get() == 1:
+                selected_items.append("Chips")
+            if maida_var.get() == 1:
+                selected_items.append("Maida Items")
+
+            if selected_items:
+                try:
+                    # Connect to SQLite database
+                    conn = sqlite3.connect('‪junk_food.db')
+                    cursor = conn.cursor()
+
+                    # Create table if it doesn't exist
+                    cursor.execute('''
+                        CREATE TABLE IF NOT EXISTS user_food_intake (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            date TEXT,
+                            food_item TEXT,
+                            category TEXT
+                        )
+                    ''')
+
+                    # Get current date
+                    date = datetime.now().strftime('%Y-%m-%d')
+                    category = "Snacks"  # Category is specific 
+
+                    # Insert selected items into the table
+                    for item in selected_items:
+                        cursor.execute("INSERT INTO user_food_intake(date, food_item, category) VALUES (?, ?, ?)", (date, item, category))
+                        print("data inserted successfully")
+
+                    # Commit and close the connection
+                    conn.commit()
+                    conn.commit()
+                    conn.close()
+                    print(f"Data inserted for Snacks: {selected_items}")
+                    messagebox.showinfo("Status","Guilty bite noted!")
+
+                except sqlite3.Error as error:
+                    print(f"Error while inserting data: {error}")
+                    messagebox.showwarning("Status","Unsuccessful Data Reading, Try Again!")
+            else:
+                print("No items selected to insert.")
+                messagebox.showinfo("Status","No Food Item selected!")
+
     # Submit button
-        snack_button = tkinter.Button(fb, text="Submit", font=("Poppins", 14, "bold"),bg="#347928", fg="#FCCD2A", padx=30, pady=10)
+        snack_button = tkinter.Button(fb, text="Submit", font=("Poppins", 14, "bold"),bg="#347928", fg="#FCCD2A", padx=30, pady=10, command= insert_snack_food)
         snack_button.place(relx=0.5, rely=0.9, anchor='center')
 
         back_button=tkinter.Button(fb,text="BACK",font=("Poppins",14,"bold"),bg="#BEDC74",fg="#000000",command=lambda:back_op2(fb))
@@ -174,16 +293,71 @@ def dashboard():
         ff_q.place(relx=0.5,rely=0.2,anchor='center')
 
         chosen=tkinter.IntVar()
-        burger = tkinter.Checkbutton(fc, text="Burger",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3)
+        burger_var= tkinter.IntVar()
+        pizza_var=tkinter.IntVar()
+        fries_var=tkinter.IntVar()
+        chinese_var=tkinter.IntVar()
+
+        burger = tkinter.Checkbutton(fc, text="Burger",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3, variable=burger_var)
         burger.place(relx=0.5,rely=0.4,anchor='center')
-        pizza = tkinter.Checkbutton(fc, text="Pizza",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3)
+        pizza = tkinter.Checkbutton(fc, text="Pizza",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3, variable= pizza_var)
         pizza.place(relx=0.5,rely=0.5,anchor='center')
-        fries = tkinter.Checkbutton(fc, text="Fries",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3)
+        fries = tkinter.Checkbutton(fc, text="Fries",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3, variable= fries_var)
         fries.place(relx=0.5,rely=0.6,anchor='center')
-        chinese = tkinter.Checkbutton(fc, text="Chinese",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3)
+        chinese = tkinter.Checkbutton(fc, text="Chinese",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3, variable= chinese_var)
         chinese.place(relx=0.5,rely=0.7,anchor='center') 
 
-        ff_button=tkinter.Button(fc,text="Submit",font=("Poppins", 14, "bold"),bg="#347928",fg="#FCCD2A",padx=30,pady=10) 
+        def insert_fast_food():
+            selected_items = []
+            if burger_var.get() == 1:
+                selected_items.append("Burger")
+            if pizza_var.get() == 1:
+                selected_items.append("Pizza")
+            if fries_var.get() == 1:
+                selected_items.append("Fries")
+            if chinese_var.get() == 1:
+                selected_items.append("Chinese")
+
+            if selected_items:
+                try:
+                    # Connect to SQLite database
+                    conn = sqlite3.connect('‪junk_food.db')
+                    cursor = conn.cursor()
+
+                    # Create table if it doesn't exist
+                    cursor.execute('''
+                        CREATE TABLE IF NOT EXISTS user_food_intake (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            date TEXT,
+                            food_item TEXT,
+                            category TEXT
+                        )
+                    ''')
+
+                    # Get current date
+                    date = datetime.now().strftime('%Y-%m-%d')
+                    category = "FastFood"  # Category is specific 
+
+                    # Insert selected items into the table
+                    for item in selected_items:
+                        cursor.execute("INSERT INTO user_food_intake(date, food_item, category) VALUES (?, ?, ?)", (date, item, category))
+                        print("data inserted successfully")
+
+                    # Commit and close the connection
+                    conn.commit()
+                    conn.commit()
+                    conn.close()
+                    print(f"Data inserted for FastFood: {selected_items}")
+                    messagebox.showinfo("Status","Guilty bite noted!")
+
+                except sqlite3.Error as error:
+                    print(f"Error while inserting data: {error}")
+                    messagebox.showwarning("Status","Unsuccessful Data Reading, Try Again!")
+            else:
+                print("No items selected to insert.")
+                messagebox.showinfo("Status","No Food Item selected!")
+
+        ff_button=tkinter.Button(fc,text="Submit",font=("Poppins", 14, "bold"),bg="#347928",fg="#FCCD2A",padx=30,pady=10, command= insert_fast_food) 
         ff_button.place(relx=0.5,rely=0.9,anchor='center')
 
         back_button=tkinter.Button(fc,text="BACK",font=("Poppins",14,"bold"),bg="#BEDC74",fg="#000000",command=lambda:back_op2(fc))
@@ -212,16 +386,73 @@ def dashboard():
         ff_q.place(relx=0.5,rely=0.2,anchor='center')
 
         chosen=tkinter.IntVar()
-        cake = tkinter.Checkbutton(fd, text="Cake",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3)
+        cake_var = tkinter.IntVar()
+        pastrie_var = tkinter.IntVar()
+        muffins_var = tkinter.IntVar()
+        ppuffs_var = tkinter.IntVar()
+          
+      
+        cake = tkinter.Checkbutton(fd, text="Cake",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3,variable=cake_var)
         cake.place(relx=0.5,rely=0.4,anchor='center')
-        pastrie = tkinter.Checkbutton(fd, text="Pastrie",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3)
+        pastrie = tkinter.Checkbutton(fd, text="Pastrie",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3,variable= pastrie_var)
         pastrie.place(relx=0.5,rely=0.5,anchor='center')
-        muffins = tkinter.Checkbutton(fd, text="Muffins",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3)
+        muffins = tkinter.Checkbutton(fd, text="Muffins",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3, variable= muffins_var)
         muffins.place(relx=0.5,rely=0.6,anchor='center')
-        ppuffs = tkinter.Checkbutton(fd, text="Paneer Puffs",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3)
+        ppuffs = tkinter.Checkbutton(fd, text="Paneer Puffs",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3, variable= ppuffs_var)
         ppuffs.place(relx=0.5,rely=0.7,anchor='center') 
+        
+         # Define the insert function inside fun_bakedfoods for baked foods
+        def insert_baked_food():
+            selected_items = []
+            if cake_var.get() == 1:
+                selected_items.append("Cake")
+            if pastrie_var.get() == 1:
+                selected_items.append("Pastrie")
+            if muffins_var.get() == 1:
+                selected_items.append("Muffins")
+            if ppuffs_var.get() == 1:
+                selected_items.append("Paneer Puffs")
 
-        ff_button=tkinter.Button(fd,text="Submit",font=("Poppins", 14, "bold"),bg="#347928",fg="#FCCD2A",padx=30,pady=10) 
+            if selected_items:
+                try:
+                    # Connect to SQLite database
+                    conn = sqlite3.connect('‪junk_food.db')
+                    cursor = conn.cursor()
+
+                    # Create table if it doesn't exist
+                    cursor.execute('''
+                        CREATE TABLE IF NOT EXISTS user_food_intake (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            date TEXT,
+                            food_item TEXT,
+                            category TEXT
+                        )
+                    ''')
+
+                    # Get current date
+                    date = datetime.now().strftime('%Y-%m-%d')
+                    category = "Baked Food"  # Category is specific to Baked Foods
+
+                    # Insert selected items into the table
+                    for item in selected_items:
+                        cursor.execute("INSERT INTO user_food_intake(date, food_item, category) VALUES (?, ?, ?)", (date, item, category))
+                        print("data inserted successfully")
+
+                    # Commit and close the connection
+                    conn.commit()
+                    conn.commit()
+                    conn.close()
+                    print(f"Data inserted for Baked Food: {selected_items}")
+                    messagebox.showinfo("Status","Guilty bite noted!")
+
+                except sqlite3.Error as error:
+                    print(f"Error while inserting data: {error}")
+                    messagebox.showwarning("Status","Unsuccessful Data Reading, Try Again!")
+            else:
+                print("No items selected to insert.")
+                messagebox.showinfo("Status","No Food Item selected!")
+
+        ff_button=tkinter.Button(fd,text="Submit",font=("Poppins", 14, "bold"),bg="#347928",fg="#FCCD2A",padx=30,pady=10, command=insert_baked_food) 
         ff_button.place(relx=0.5,rely=0.9,anchor='center') 
 
         back_button=tkinter.Button(fd,text="BACK",font=("Poppins",14,"bold"),bg="#BEDC74",fg="#000000",command=lambda:back_op2(fd))
@@ -250,16 +481,71 @@ def dashboard():
         ff_q.place(relx=0.5,rely=0.2,anchor='center')
 
         chosen=tkinter.IntVar()
-        pakodas = tkinter.Checkbutton(fe, text="Pakodas",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3)
-        pakodas.place(relx=0.5,rely=0.4,anchor='center')
-        puri = tkinter.Checkbutton(fe, text="Puri",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3)
-        puri.place(relx=0.5,rely=0.5,anchor='center')
-        onion_rings = tkinter.Checkbutton(fe, text="Onion Rings",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3)
-        onion_rings.place(relx=0.5,rely=0.6,anchor='center')
-        fryums = tkinter.Checkbutton(fe, text="Fryums",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3)
-        fryums.place(relx=0.5,rely=0.7,anchor='center') 
+        pakoda_var=tkinter.IntVar()
+        puri_var=tkinter.IntVar()
+        onionring_var=tkinter.IntVar()
+        fryums_var=tkinter.IntVar()
 
-        ff_button=tkinter.Button(fe,text="Submit",font=("Poppins", 14, "bold"),bg="#347928",fg="#FCCD2A",padx=30,pady=10) 
+        pakodas = tkinter.Checkbutton(fe, text="Pakodas",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3,variable= pakoda_var)
+        pakodas.place(relx=0.5,rely=0.4,anchor='center')
+        puri = tkinter.Checkbutton(fe, text="Puri",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3, variable= puri_var)
+        puri.place(relx=0.5,rely=0.5,anchor='center')
+        onion_rings = tkinter.Checkbutton(fe, text="Onion Rings",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3, variable= onionring_var)
+        onion_rings.place(relx=0.5,rely=0.6,anchor='center')
+        fryums = tkinter.Checkbutton(fe, text="Fryums",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3, variable= fryums_var)
+        fryums.place(relx=0.5,rely=0.7,anchor='center') 
+        def insert_fried_food():
+            selected_items = []
+            if pakoda_var.get() == 1:
+                selected_items.append("Pakodas")
+            if puri_var.get() == 1:
+                selected_items.append("Puri")
+            if onionring_var.get() == 1:
+                selected_items.append("Onion Rings")
+            if fryums_var.get() == 1:
+                selected_items.append("Fryums")
+
+            if selected_items:
+                try:
+                    # Connect to SQLite database
+                    conn = sqlite3.connect('‪junk_food.db')
+                    cursor = conn.cursor()
+
+                    # Create table if it doesn't exist
+                    cursor.execute('''
+                        CREATE TABLE IF NOT EXISTS user_food_intake (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            date TEXT,
+                            food_item TEXT,
+                            category TEXT
+                        )
+                    ''')
+
+                    # Get current date
+                    date = datetime.now().strftime('%Y-%m-%d')
+                    category = "Fried Food"  # Category is specific to Baked Foods
+
+                    # Insert selected items into the table
+                    for item in selected_items:
+                        cursor.execute("INSERT INTO user_food_intake(date, food_item, category) VALUES (?, ?, ?)", (date, item, category))
+                        print("data inserted successfully")
+
+                    # Commit and close the connection
+                    conn.commit()
+                    conn.commit()
+                    conn.close()
+                    print(f"Data inserted for Fried Food: {selected_items}")
+                    messagebox.showinfo("Status","Guilty bite noted!")
+
+                except sqlite3.Error as error:
+                    print(f"Error while inserting data: {error}")
+                    messagebox.showwarning("Status","Unsuccessful Data Reading, Try Again!")
+            else:
+                print("No items selected to insert.")
+                messagebox.showinfo("Status","No Food Item selected!")
+
+
+        ff_button=tkinter.Button(fe,text="Submit",font=("Poppins", 14, "bold"),bg="#347928",fg="#FCCD2A",padx=30,pady=10,command=insert_fried_food) 
         ff_button.place(relx=0.5,rely=0.9,anchor='center')
 
         back_button=tkinter.Button(fe,text="BACK",font=("Poppins",14,"bold"),bg="#BEDC74",fg="#000000",command=lambda:back_op2(fe))
@@ -291,16 +577,72 @@ def dashboard():
         ff_q.place(relx=0.5,rely=0.2,anchor='center')
 
         chosen=tkinter.IntVar()
-        donuts = tkinter.Checkbutton(ff, text="Donuts",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3)
+        donuts_var=tkinter.IntVar()
+        cupcake_var=tkinter.IntVar()
+        cookie_var=tkinter.IntVar()
+        brownie_var=tkinter.IntVar()
+
+        donuts = tkinter.Checkbutton(ff, text="Donuts",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3, variable= donuts_var)
         donuts.place(relx=0.5,rely=0.4,anchor='center')
-        cupcake = tkinter.Checkbutton(ff, text="Cupcake",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3)
+        cupcake = tkinter.Checkbutton(ff, text="Cupcake",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3, variable= cupcake_var)
         cupcake.place(relx=0.5,rely=0.5,anchor='center')
-        cookie = tkinter.Checkbutton(ff, text="Cookies",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3)
+        cookie = tkinter.Checkbutton(ff, text="Cookies",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3, variable= cookie_var)
         cookie.place(relx=0.5,rely=0.6,anchor='center')
-        brownie = tkinter.Checkbutton(ff, text="Brownie",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3)
+        brownie = tkinter.Checkbutton(ff, text="Brownie",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3, variable= brownie_var)
         brownie.place(relx=0.5,rely=0.7,anchor='center') 
 
-        ff_button=tkinter.Button(ff,text="Submit",font=("Poppins", 14, "bold"),bg="#347928",fg="#FCCD2A",padx=30,pady=10) 
+        def insert_sweet_food():
+            selected_items = []
+            if donuts_var.get() == 1:
+                selected_items.append("Donuts")
+            if cupcake_var.get() == 1:
+                selected_items.append("Cupcake")
+            if cookie_var.get() == 1:
+                selected_items.append("Cookie")
+            if brownie_var.get() == 1:
+                selected_items.append("Brownie")
+
+            if selected_items:
+                try:
+                    # Connect to SQLite database
+                    conn = sqlite3.connect('‪junk_food.db')
+                    cursor = conn.cursor()
+
+                    # Create table if it doesn't exist
+                    cursor.execute('''
+                        CREATE TABLE IF NOT EXISTS user_food_intake (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            date TEXT,
+                            food_item TEXT,
+                            category TEXT
+                        )
+                    ''')
+
+                    # Get current date
+                    date = datetime.now().strftime('%Y-%m-%d')
+                    category = "Sweets"  # Category is specific to Baked Foods
+
+                    # Insert selected items into the table
+                    for item in selected_items:
+                        cursor.execute("INSERT INTO user_food_intake(date, food_item, category) VALUES (?, ?, ?)", (date, item, category))
+                        print("data inserted successfully")
+
+                    # Commit and close the connection
+                    conn.commit()
+                    conn.commit()
+                    conn.close()
+                    print(f"Data inserted for Sweets: {selected_items}")
+                    messagebox.showinfo("Status","Guilty bite noted!")
+
+                except sqlite3.Error as error:
+                    print(f"Error while inserting data: {error}")
+                    messagebox.showwarning("Status","Unsuccessful Data Reading, Try Again!")
+            else:
+                print("No items selected to insert.")
+                messagebox.showinfo("Status","No Food Item selected!")
+
+
+        ff_button=tkinter.Button(ff,text="Submit",font=("Poppins", 14, "bold"),bg="#347928",fg="#FCCD2A",padx=30,pady=10, command= insert_sweet_food) 
         ff_button.place(relx=0.5,rely=0.9,anchor='center') 
 
         back_button=tkinter.Button(ff,text="BACK",font=("Poppins",14,"bold"),bg="#BEDC74",fg="#000000",command=lambda:back_op2(ff))
@@ -328,16 +670,72 @@ def dashboard():
         ff_q.place(relx=0.5,rely=0.2,anchor='center')
 
         chosen=tkinter.IntVar()
-        soda = tkinter.Checkbutton(fg, text="Soda",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3)
+        soda_var=tkinter.IntVar()
+        energydrink_var=tkinter.IntVar()
+        coke_var=tkinter.IntVar()
+        icedtea_var=tkinter.IntVar()
+
+        soda = tkinter.Checkbutton(fg, text="Soda",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3, variable=soda_var)
         soda.place(relx=0.5,rely=0.4,anchor='center')
-        energy_drink = tkinter.Checkbutton(fg, text="Energy Drink",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3)
+        energy_drink = tkinter.Checkbutton(fg, text="Energy Drink",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3, variable= energydrink_var)
         energy_drink.place(relx=0.5,rely=0.5,anchor='center')
-        coke = tkinter.Checkbutton(fg, text="Coke",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3)
+        coke = tkinter.Checkbutton(fg, text="Coke",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3, variable= coke_var )
         coke.place(relx=0.5,rely=0.6,anchor='center')
-        iced_tea = tkinter.Checkbutton(fg, text="Iced Tea",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3)
+        iced_tea = tkinter.Checkbutton(fg, text="Iced Tea",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3, variable= icedtea_var )
         iced_tea.place(relx=0.5,rely=0.7,anchor='center') 
 
-        ff_button=tkinter.Button(fg,text="Submit",font=("Poppins", 14, "bold"),bg="#347928",fg="#FCCD2A",padx=30,pady=10) 
+        def insert_sugdrink_food():
+            selected_items = []
+            if soda_var.get() == 1:
+                selected_items.append("Soda")
+            if energydrink_var.get() == 1:
+                selected_items.append("Energy drink")
+            if coke_var.get() == 1:
+                selected_items.append("Coke")
+            if icedtea_var.get() == 1:
+                selected_items.append("Iced Tea")
+
+            if selected_items:
+                try:
+                    # Connect to SQLite database
+                    conn = sqlite3.connect('‪junk_food.db')
+                    cursor = conn.cursor()
+
+                    # Create table if it doesn't exist
+                    cursor.execute('''
+                        CREATE TABLE IF NOT EXISTS user_food_intake (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            date TEXT,
+                            food_item TEXT,
+                            category TEXT
+                        )
+                    ''')
+
+                    # Get current date
+                    date = datetime.now().strftime('%Y-%m-%d')
+                    category = "Sugar Drinks"  # Category is specific to Baked Foods
+
+                    # Insert selected items into the table
+                    for item in selected_items:
+                        cursor.execute("INSERT INTO user_food_intake(date, food_item, category) VALUES (?, ?, ?)", (date, item, category))
+                        print("data inserted successfully")
+
+                    # Commit and close the connection
+                    conn.commit()
+                    conn.commit()
+                    conn.close()
+                    print(f"Data inserted for Sugar Drinks: {selected_items}")
+                    messagebox.showinfo("Status","Guilty bite noted!")
+
+                except sqlite3.Error as error:
+                    print(f"Error while inserting data: {error}")
+                    messagebox.showwarning("Status","Unsuccessful Data Reading, Try Again!")
+            else:
+                print("No items selected to insert.")
+                messagebox.showinfo("Status","No Food Item selected!")
+
+
+        ff_button=tkinter.Button(fg,text="Submit",font=("Poppins", 14, "bold"),bg="#347928",fg="#FCCD2A",padx=30,pady=10, command=insert_sugdrink_food) 
         ff_button.place(relx=0.5,rely=0.9,anchor='center')
 
         back_button=tkinter.Button(fg,text="BACK",font=("Poppins",14,"bold"),bg="#BEDC74",fg="#000000",command=lambda:back_op2(fg))
@@ -366,16 +764,72 @@ def dashboard():
         ff_q.place(relx=0.5,rely=0.2,anchor='center')
 
         chosen=tkinter.IntVar()
-        ice_creme = tkinter.Checkbutton(fh, text="Ice Creme",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3)
+        icecreme_var=tkinter.IntVar()
+        youghart_var=tkinter.IntVar()
+        icelollies_var=tkinter.IntVar()
+        falooda_var=tkinter.IntVar()
+
+        ice_creme = tkinter.Checkbutton(fh, text="Ice Creme",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3, variable= icecreme_var)
         ice_creme.place(relx=0.5,rely=0.4,anchor='center')
-        sugary_youghart = tkinter.Checkbutton(fh, text="Sugary Youghart",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=14,height=3)
+        sugary_youghart = tkinter.Checkbutton(fh, text="Sugary Youghart",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=14,height=3, variable= youghart_var)
         sugary_youghart.place(relx=0.5,rely=0.5,anchor='center')
-        ice_lollies = tkinter.Checkbutton(fh, text="Ice Lollies",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3)
+        ice_lollies = tkinter.Checkbutton(fh, text="Ice Lollies",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3, variable= icelollies_var)
         ice_lollies.place(relx=0.5,rely=0.6,anchor='center')
-        falooda = tkinter.Checkbutton(fh, text="Falooda",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3)
+        falooda = tkinter.Checkbutton(fh, text="Falooda",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3, variable= falooda_var)
         falooda.place(relx=0.5,rely=0.7,anchor='center') 
 
-        ff_button=tkinter.Button(fh,text="Submit",font=("Poppins", 14, "bold"),bg="#347928",fg="#FCCD2A",padx=30,pady=10) 
+        def insert_frozen_food():
+            selected_items = []
+            if icecreme_var.get() == 1:
+                selected_items.append("Ice Creme")
+            if youghart_var.get() == 1:
+                selected_items.append("Sugary Youghart")
+            if icelollies_var.get() == 1:
+                selected_items.append("Ice Lollies")
+            if falooda_var.get() == 1:
+                selected_items.append("Falooda")
+
+            if selected_items:
+                try:
+                    # Connect to SQLite database
+                    conn = sqlite3.connect('‪junk_food.db')
+                    cursor = conn.cursor()
+
+                    # Create table if it doesn't exist
+                    cursor.execute('''
+                        CREATE TABLE IF NOT EXISTS user_food_intake (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            date TEXT,
+                            food_item TEXT,
+                            category TEXT
+                        )
+                    ''')
+
+                    # Get current date
+                    date = datetime.now().strftime('%Y-%m-%d')
+                    category = "Frozen"  # Category is specific to Baked Foods
+
+                    # Insert selected items into the table
+                    for item in selected_items:
+                        cursor.execute("INSERT INTO user_food_intake(date, food_item, category) VALUES (?, ?, ?)", (date, item, category))
+                        print("data inserted successfully")
+
+                    # Commit and close the connection
+                    conn.commit()
+                    conn.commit()
+                    conn.close()
+                    print(f"Data inserted for Frozen: {selected_items}")
+                    messagebox.showinfo("Status","Guilty bite noted!")
+
+                except sqlite3.Error as error:
+                    print(f"Error while inserting data: {error}")
+                    messagebox.showwarning("Status","Unsuccessful Data Reading, Try Again!")
+            else:
+                print("No items selected to insert.")
+                messagebox.showinfo("Status","No Food Item selected!")
+
+
+        ff_button=tkinter.Button(fh,text="Submit",font=("Poppins", 14, "bold"),bg="#347928",fg="#FCCD2A",padx=30,pady=10, command= insert_frozen_food) 
         ff_button.place(relx=0.5,rely=0.9,anchor='center') 
 
         back_button=tkinter.Button(fh,text="BACK",font=("Poppins",14,"bold"),bg="#BEDC74",fg="#000000",command=lambda:back_op2(fh))
@@ -404,16 +858,72 @@ def dashboard():
         ff_q.place(relx=0.5,rely=0.2,anchor='center')
 
         chosen=tkinter.IntVar()
-        noodles = tkinter.Checkbutton(fi, text="Noodles",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3)
+        noodles_var=tkinter.IntVar()
+        pasta_var=tkinter.IntVar()
+        cereals_var=tkinter.IntVar()
+        freezedveggies_var=tkinter.IntVar()
+
+        noodles = tkinter.Checkbutton(fi, text="Noodles",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3, variable= noodles_var)
         noodles.place(relx=0.5,rely=0.4,anchor='center')
-        pasta = tkinter.Checkbutton(fi, text="Pasta",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3)
+        pasta = tkinter.Checkbutton(fi, text="Pasta",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3, variable= pasta_var)
         pasta.place(relx=0.5,rely=0.5,anchor='center')
-        cereals = tkinter.Checkbutton(fi, text="Cereals",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3)
+        cereals = tkinter.Checkbutton(fi, text="Cereals",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=10,height=3, variable= cereals_var)
         cereals.place(relx=0.5,rely=0.6,anchor='center')
-        freezedVeggies = tkinter.Checkbutton(fi, text="Freezed Veggies",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=15,height=3)
+        freezedVeggies = tkinter.Checkbutton(fi, text="Freezed Veggies",font=("Poppins", 14, "bold"),fg="#FFF0D1",bg="#3B3030",selectcolor="#3B3030",width=15,height=3, variable= freezedveggies_var)
         freezedVeggies.place(relx=0.5,rely=0.7,anchor='center') 
 
-        ff_button=tkinter.Button(fi,text="Submit",font=("Poppins", 14, "bold"),bg="#347928",fg="#FCCD2A",padx=30,pady=10) 
+        def insert_pro_food():
+            selected_items = []
+            if noodles_var.get() == 1:
+                selected_items.append("Noodles")
+            if pasta_var.get() == 1:
+                selected_items.append("Pasta")
+            if cereals_var.get() == 1:
+                selected_items.append("Cereals")
+            if freezedveggies_var.get() == 1:
+                selected_items.append("Freezed Veggies")
+
+            if selected_items:
+                try:
+                    # Connect to SQLite database
+                    conn = sqlite3.connect('‪junk_food.db')
+                    cursor = conn.cursor()
+
+                    # Create table if it doesn't exist
+                    cursor.execute('''
+                        CREATE TABLE IF NOT EXISTS user_food_intake (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT,
+                            date TEXT,
+                            food_item TEXT,
+                            category TEXT
+                        )
+                    ''')
+
+                    # Get current date
+                    date = datetime.now().strftime('%Y-%m-%d')
+                    category = "Processed Food"  # Category is specific to Baked Foods
+
+                    # Insert selected items into the table
+                    for item in selected_items:
+                        cursor.execute("INSERT INTO user_food_intake(date, food_item, category) VALUES (?, ?, ?)", (date, item, category))
+                        print("data inserted successfully")
+
+                    # Commit and close the connection
+                    conn.commit()
+                    conn.commit()
+                    conn.close()
+                    print(f"Data inserted for Processed Food: {selected_items}")
+                    messagebox.showinfo("Status","Guilty bite noted!")
+
+                except sqlite3.Error as error:
+                    print(f"Error while inserting data: {error}")
+                    messagebox.showwarning("Status","Unsuccessful Data Reading, Try Again!")
+            else:
+                print("No items selected to insert.")
+                messagebox.showinfo("Status","No Food Item selected!")
+
+
+        ff_button=tkinter.Button(fi,text="Submit",font=("Poppins", 14, "bold"),bg="#347928",fg="#FCCD2A",padx=30,pady=10, command= insert_pro_food) 
         ff_button.place(relx=0.5,rely=0.9,anchor='center')
 
         back_button=tkinter.Button(fi,text="BACK",font=("Poppins",14,"bold"),bg="#BEDC74",fg="#000000",command=lambda:back_op2(fi))
